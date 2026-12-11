@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.0.9
+
+- Same as 1.0.8 (1.0.8 was reserved on nuget.org during ownership transfer but did not finish indexing; republished as 1.0.9).
+
 ## 1.0.8
 
 - Opt-in multi-assembly DataContract root discovery: `MinimalJsonDiscoverReferencedProjects` and `MinimalJsonDiscoverAssemblies` seed foreign-assembly `[DataContract]` types into this project's context. Default remains single-assembly root seeding; nested member types from references are still walked without the switch.

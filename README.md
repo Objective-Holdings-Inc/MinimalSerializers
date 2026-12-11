@@ -134,7 +134,11 @@ Plain object/enum roots keep STJ's default short names unless two types would st
 | `MinimalJsonEmitDeclaredCollections` | `true` | Emit declared collection interface closed types |
 | `MinimalJsonEmitDictionaries` | `true` | Emit dictionary closed types |
 | `MinimalJsonWarnOpenGenerics` | `summary` | MSJ0004 mode: `summary` (one warning), `all` (per type), or `none` |
+| `MinimalJsonDiscoverReferencedProjects` | `false` | When `true`, seed `[DataContract]` roots from `ProjectReference` assemblies into this project's context |
+| `MinimalJsonDiscoverAssemblies` | _(empty)_ | Optional item list of assembly simple names to seed as roots (in addition to the property above) |
 | `MinimalJson_EnableDesignTime` | `true` | Generate during design-time builds |
+
+Opt-in multi-assembly discovery keeps the default **one project → one context**. Enable it only when a host intentionally wants one `JsonSerializerContext` spanning Contracts plus shared DTO/enum projects. It increases build-time discovery work and the STJ root surface (AOT/trim size); prefer a context per assembly when that is enough. Nested member types from references are still walked without this switch.
 
 ## Performance
 
@@ -196,7 +200,7 @@ dotnet run --project samples/Sample.Host
 - **Generic DTO inheritance** of the form `Derived<T> : Base<T>` (both DataContracts) can break the built-in STJ source generator with **CS0102** (duplicate nested accessor types). MinimalSerializers emits **MSJ0009** when it detects this shape. Prefer composition or flattened records. Closed constructions are still registered.
 - Polymorphism / `$type` discriminators are not auto-generated (keep your own `JsonTypeInfo` modifiers)
 - `DataMember.Name` is not rewritten to `[JsonPropertyName]` (STJ naming policies remain source of truth)
-- Multi-assembly discovery is not enabled by default (one project → one context)
+- Multi-assembly **root** discovery is off by default (one project → one context). Nested `[DataMember]` types from references are still walked. Opt in with `MinimalJsonDiscoverReferencedProjects=true` and/or `MinimalJsonDiscoverAssemblies` when a single context must root foreign-assembly DataContracts.
 - `JsonElement` / `JsonDocument` / `JsonNode` / `JsonValueKind` are never emitted as roots (STJ built-in converters; source-gen of those types never completes). Prefer a `string` JSON payload on `[DataMember]` if the document must round-trip through the generated context.
 - Types whose JSON graph contains `IFormFile` / `IFormFileCollection` / `Stream` / `PipeReader` are omitted as JSON roots (multipart/runtime graphs; STJ walking them pulls `HttpContext` and never completes). No `[JsonIgnore]` or csproj flag is required. Those types remain available for form binding.
 

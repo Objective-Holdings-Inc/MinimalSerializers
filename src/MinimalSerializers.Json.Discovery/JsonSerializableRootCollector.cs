@@ -80,7 +80,7 @@ public static class JsonSerializableRootCollector
         {
             var ctxDiagnostics = ImmutableArray.CreateBuilder<DiscoveryDiagnostic>();
             var isPartial = IsPartialType(context);
-            var derives = DerivesFrom(context, jsonContextBase);
+            var derives = DerivesFromJsonSerializerContext(context, jsonContextBase);
             var accessibility = context.DeclaredAccessibility switch
             {
                 Accessibility.Public => "public",
@@ -392,42 +392,56 @@ public static class JsonSerializableRootCollector
         );
         var poisonCache = new Dictionary<ITypeSymbol, bool>(SymbolEqualityComparer.Default);
 
-        foreach (var type in GetAllNamedTypes(compilation.Assembly.GlobalNamespace))
+        SeedDataContractRoots(
+            compilation.Assembly,
+            dataContractAttr,
+            diagnostics,
+            genericInheritanceWarned,
+            openGenericSkips,
+            Enqueue
+        );
+
+        if (!options.DiscoverReferencedAssemblyNames.IsDefaultOrEmpty)
         {
-            if (type.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Enum))
+            var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var name in options.DiscoverReferencedAssemblyNames)
             {
-                continue;
-            }
-
-            if (type.IsStatic)
-            {
-                continue;
-            }
-
-            if (!HasNamedAttribute(type, dataContractAttr, "DataContractAttribute", "DataContract"))
-            {
-                continue;
-            }
-
-            if (IsOpenGeneric(type))
-            {
-                // Abstract open generics are intentional bases (QueryRequestDto<T>, etc.).
-                // Still skip them as roots; do not warn. Concrete open generics still warn.
-                if (!type.IsAbstract)
+                if (!string.IsNullOrWhiteSpace(name))
                 {
-                    openGenericSkips.Add(type.ToDisplayString());
+                    wanted.Add(name.Trim());
                 }
-                // Surface the STJ CS0102 footgun on the open definition as well as closed uses.
-                DiagnoseGenericDtoInheritance(
-                    type,
-                    dataContractAttr,
-                    diagnostics,
-                    genericInheritanceWarned
-                );
-                continue;
             }
 
-            Enqueue(type);
+            if (wanted.Count > 0)
+            {
+                foreach (var reference in compilation.References)
+                {
+                    if (
+                        compilation.GetAssemblyOrModuleSymbol(reference)
+                        is not IAssemblySymbol assembly
+                    )
+                    {
+                        continue;
+                    }
+
+                    if (
+                        SymbolEqualityComparer.Default.Equals(assembly, compilation.Assembly)
+                        || !wanted.Contains(assembly.Name)
+                    )
+                    {
+                        continue;
+                    }
+
+                    SeedDataContractRoots(
+                        assembly,
+                        dataContractAttr,
+                        diagnostics,
+                        genericInheritanceWarned,
+                        openGenericSkips,
+                        Enqueue
+                    );
+                }
+            }
         }
 
         EmitOpenGenericDiagnostics(options, openGenericSkips, diagnostics);
@@ -1686,6 +1700,84 @@ public static class JsonSerializableRootCollector
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// True when <paramref name="type"/> derives from JsonSerializerContext.
+    /// Falls back to metadata name when the task-host TPA and the consumer ReferencePath
+    /// load two System.Text.Json identities (SymbolEqualityComparer then misses).
+    /// </summary>
+    private static bool DerivesFromJsonSerializerContext(
+        INamedTypeSymbol type,
+        INamedTypeSymbol? jsonContextBase
+    )
+    {
+        if (DerivesFrom(type, jsonContextBase))
+        {
+            return true;
+        }
+
+        for (var current = type.BaseType; current is not null; current = current.BaseType)
+        {
+            if (
+                current.Name == "JsonSerializerContext"
+                && current.ContainingNamespace?.ToDisplayString()
+                    == "System.Text.Json.Serialization"
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void SeedDataContractRoots(
+        IAssemblySymbol assembly,
+        INamedTypeSymbol? dataContractAttr,
+        ImmutableArray<DiscoveryDiagnostic>.Builder diagnostics,
+        HashSet<INamedTypeSymbol> genericInheritanceWarned,
+        List<string> openGenericSkips,
+        Action<ITypeSymbol?> enqueue
+    )
+    {
+        foreach (var type in GetAllNamedTypes(assembly.GlobalNamespace))
+        {
+            if (type.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Enum))
+            {
+                continue;
+            }
+
+            if (type.IsStatic)
+            {
+                continue;
+            }
+
+            if (!HasNamedAttribute(type, dataContractAttr, "DataContractAttribute", "DataContract"))
+            {
+                continue;
+            }
+
+            if (IsOpenGeneric(type))
+            {
+                // Abstract open generics are intentional bases (QueryRequestDto<T>, etc.).
+                // Still skip them as roots; do not warn. Concrete open generics still warn.
+                if (!type.IsAbstract)
+                {
+                    openGenericSkips.Add(type.ToDisplayString());
+                }
+                // Surface the STJ CS0102 footgun on the open definition as well as closed uses.
+                DiagnoseGenericDtoInheritance(
+                    type,
+                    dataContractAttr,
+                    diagnostics,
+                    genericInheritanceWarned
+                );
+                continue;
+            }
+
+            enqueue(type);
+        }
     }
 
     private static IEnumerable<INamedTypeSymbol> GetAllNamedTypes(INamespaceSymbol ns)

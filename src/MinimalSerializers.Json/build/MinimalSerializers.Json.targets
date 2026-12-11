@@ -73,6 +73,9 @@
     <ItemGroup>
       <_MinimalJson_CompileForFingerprint Remove="@(_MinimalJson_CompileForFingerprint)" />
       <_MinimalJson_FingerprintLines Remove="@(_MinimalJson_FingerprintLines)" />
+      <_MinimalJson_DiscoverAssemblyNames Remove="@(_MinimalJson_DiscoverAssemblyNames)" />
+      <_MinimalJson_DiscoverAssemblyNames Include="@(ProjectReference->'%(Filename)')" Condition="'$(MinimalJsonDiscoverReferencedProjects)' == 'true'" />
+      <_MinimalJson_DiscoverAssemblyNames Include="@(MinimalJsonDiscoverAssemblies)" />
       <_MinimalJson_CompileForFingerprint Include="@(Compile)" Condition="!$([System.String]::Copy('%(Identity)').EndsWith('.MinimalJson.g.cs'))" />
       <_MinimalJson_FingerprintLines Include="LangVersion=$(LangVersion)" />
       <_MinimalJson_FingerprintLines Include="EmitArrays=$(MinimalJsonEmitArrays)" />
@@ -80,6 +83,8 @@
       <_MinimalJson_FingerprintLines Include="EmitDeclaredCollections=$(MinimalJsonEmitDeclaredCollections)" />
       <_MinimalJson_FingerprintLines Include="EmitDictionaries=$(MinimalJsonEmitDictionaries)" />
       <_MinimalJson_FingerprintLines Include="WarnOpenGenerics=$(MinimalJsonWarnOpenGenerics)" />
+      <_MinimalJson_FingerprintLines Include="DiscoverReferencedProjects=$(MinimalJsonDiscoverReferencedProjects)" />
+      <_MinimalJson_FingerprintLines Include="@(_MinimalJson_DiscoverAssemblyNames->'Discover=%(Identity)')" />
       <_MinimalJson_FingerprintLines Include="Task=$(MinimalJson_TaskAssembly)" />
       <_MinimalJson_FingerprintLines Include="@(_MinimalJson_CompileForFingerprint->'Compile=%(FullPath)')" />
       <_MinimalJson_FingerprintLines Include="@(ReferencePath->'Ref=%(FullPath)')" />
@@ -106,8 +111,11 @@
       <_MinimalJson_References Include="@(ReferencePath)" />
       <_MinimalJson_References Include="@(ReferencePathWithRefAssemblies)" />
       <_MinimalJson_References Include="@(RuntimeCopyLocalItems)" Condition="'@(RuntimeCopyLocalItems)' != ''" />
+      <_MinimalJson_DiscoverAssemblyNames Remove="@(_MinimalJson_DiscoverAssemblyNames)" />
+      <_MinimalJson_DiscoverAssemblyNames Include="@(ProjectReference->'%(Filename)')" Condition="'$(MinimalJsonDiscoverReferencedProjects)' == 'true'" />
+      <_MinimalJson_DiscoverAssemblyNames Include="@(MinimalJsonDiscoverAssemblies)" />
     </ItemGroup>
-    <GenerateMinimalJsonSerializerContexts CompileFiles="@(Compile)" ReferencePaths="@(_MinimalJson_References)" OutputDirectory="$(MinimalJson_GeneratedDir)" LangVersion="$(LangVersion)" IncludeArrays="$(MinimalJsonEmitArrays)" IncludeList="$(MinimalJsonEmitList)" IncludeDeclaredCollectionInterfaces="$(MinimalJsonEmitDeclaredCollections)" IncludeDictionaries="$(MinimalJsonEmitDictionaries)" WarnOpenGenerics="$(MinimalJsonWarnOpenGenerics)">
+    <GenerateMinimalJsonSerializerContexts CompileFiles="@(Compile)" ReferencePaths="@(_MinimalJson_References)" OutputDirectory="$(MinimalJson_GeneratedDir)" LangVersion="$(LangVersion)" IncludeArrays="$(MinimalJsonEmitArrays)" IncludeList="$(MinimalJsonEmitList)" IncludeDeclaredCollectionInterfaces="$(MinimalJsonEmitDeclaredCollections)" IncludeDictionaries="$(MinimalJsonEmitDictionaries)" WarnOpenGenerics="$(MinimalJsonWarnOpenGenerics)" DiscoverAssemblyNames="@(_MinimalJson_DiscoverAssemblyNames)">
       <Output TaskParameter="GeneratedFiles" ItemName="MinimalJsonGenerated" />
     </GenerateMinimalJsonSerializerContexts>
     <ItemGroup>

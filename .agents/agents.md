@@ -48,4 +48,12 @@ dotnet run --project samples/Sample.Host
 - Full custom STJ serializer IR
 - Generator execution ordering
 - Auto polymorphism
-- ProjectFulcrum integration (follow-up)
+
+## Opt-in multi-assembly roots
+
+Default: roots are seeded only from the compiling assembly (member-walk still follows
+types into referenced assemblies).
+
+Opt-in: set `MinimalJsonDiscoverReferencedProjects=true` and/or list assembly names in
+`MinimalJsonDiscoverAssemblies` so foreign `[DataContract]` types become roots in this
+project's context. Document AOT/trim and build-time cost when enabling.

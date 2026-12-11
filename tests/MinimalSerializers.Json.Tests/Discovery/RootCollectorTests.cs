@@ -103,6 +103,61 @@ public sealed class RootCollectorTests
     }
 
     [Fact]
+    public void Default_does_not_seed_unreferenced_DataContracts_from_other_assemblies()
+    {
+        const string shared = """
+            using System.Runtime.Serialization;
+
+            namespace Shared;
+
+            [DataContract]
+            public sealed class SharedFilterDto
+            {
+                [DataMember]
+                public required string Name { get; init; }
+            }
+            """;
+
+        const string host = """
+            using System.Runtime.Serialization;
+            using System.Text.Json.Serialization;
+            using MinimalSerializers.Json;
+
+            namespace Host;
+
+            [DataContract]
+            public sealed class HostDto
+            {
+                [DataMember]
+                public required string Id { get; init; }
+            }
+
+            [MinimalJsonSerializerContext]
+            public partial class HostJsonContext : JsonSerializerContext;
+            """;
+
+        var sharedCompilation = CompilationHelper.Create("Shared", [], shared);
+        var sharedRef = CompilationHelper.EmitToMetadataReference(sharedCompilation);
+        var hostCompilation = CompilationHelper.Create("Host", [sharedRef], host);
+
+        var defaultResult = JsonSerializableRootCollector.Collect(hostCompilation);
+        var defaultRoots = defaultResult.Contexts[0].RootTypeDisplayNames;
+        defaultRoots.Should().Contain(r => r.Contains("HostDto"));
+        defaultRoots.Should().NotContain(r => r.Contains("SharedFilterDto"));
+
+        var optedIn = JsonSerializableRootCollector.Collect(
+            hostCompilation,
+            new DiscoveryOptions
+            {
+                DiscoverReferencedAssemblyNames = ["Shared"],
+            }
+        );
+        var optedRoots = optedIn.Contexts[0].RootTypeDisplayNames;
+        optedRoots.Should().Contain(r => r.Contains("HostDto"));
+        optedRoots.Should().Contain(r => r.Contains("SharedFilterDto"));
+    }
+
+    [Fact]
     public void Discovers_list_members_from_global_usings_without_file_using()
     {
         const string globalUsings = "global using System.Collections.Generic;";

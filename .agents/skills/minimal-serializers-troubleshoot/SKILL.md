@@ -11,6 +11,7 @@ description: Troubleshoot missing JsonTypeInfo, multi-build myths, and generatio
 | Needs second build | Should not; file must be in Compile before CoreCompile. Inspect targets import. |
 | No generated file | `MinimalJsonSerializerEnabled`? Task DLL path? Package restore? |
 | ProjectReference sample | Explicit Import of props/targets required (NuGet buildTransitive won't apply). |
+| Shared DTO assembly not rooted | Default seeds only this assembly. Set `MinimalJsonDiscoverReferencedProjects=true` or add `MinimalJsonDiscoverAssemblies` items. Member-walk still finds nested enums/DTOs. |
 | Arrays fail | Ensure `MinimalJsonEmitArrays=true` (default). |
 | SYSLIB1031 / List*Dto | Collection roots use `TypeInfoPropertyName` (`ListOf_*` / `ArrayOf_*`). Prefer `GetTypeInfo(typeof(T))` over typed context members for collections. |
 | Open generic | Only closed types are roots. MSJ0004 defaults to one summary; set `MinimalJsonWarnOpenGenerics=all\|summary\|none`. |

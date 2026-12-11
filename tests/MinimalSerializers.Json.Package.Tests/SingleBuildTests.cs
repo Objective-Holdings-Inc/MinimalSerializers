@@ -700,6 +700,177 @@ public sealed class SingleBuildTests
         File.GetLastWriteTimeUtc(appDll).Should().Be(appDllTime);
     }
 
+    [Fact]
+    public void Opt_in_discovers_DataContract_roots_from_ProjectReference_assemblies()
+    {
+        var root = Path.Combine(_feed.Artifacts, "MultiAssembly");
+        var shared = Path.Combine(root, "Shared");
+        var host = Path.Combine(root, "Host");
+        Directory.CreateDirectory(shared);
+        Directory.CreateDirectory(host);
+
+        // NuGet.Config + Directory.Build.props at the solution root for both projects.
+        File.WriteAllText(
+            Path.Combine(root, "Directory.Build.props"),
+            $$"""
+            <Project>
+              <PropertyGroup>
+                <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+                <RestorePackagesPath>{{Path.Combine(root, "packages")}}</RestorePackagesPath>
+              </PropertyGroup>
+            </Project>
+            """
+        );
+        File.WriteAllText(
+            Path.Combine(root, "NuGet.Config"),
+            $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <configuration>
+              <packageSources>
+                <clear />
+                <add key="local" value="{_feed.Feed}" />
+                <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+              </packageSources>
+            </configuration>
+            """
+        );
+
+        File.WriteAllText(
+            Path.Combine(shared, "Shared.csproj"),
+            """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <ImplicitUsings>enable</ImplicitUsings>
+                <Nullable>enable</Nullable>
+              </PropertyGroup>
+            </Project>
+            """
+        );
+        File.WriteAllText(
+            Path.Combine(shared, "Models.cs"),
+            """
+            using System.Runtime.Serialization;
+
+            namespace Shared;
+
+            [DataContract]
+            public sealed class SharedFilterDto
+            {
+                [DataMember]
+                public required string Name { get; init; }
+            }
+            """
+        );
+
+        File.WriteAllText(
+            Path.Combine(host, "Host.csproj"),
+            $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <OutputType>Exe</OutputType>
+                <TargetFramework>net11.0</TargetFramework>
+                <ImplicitUsings>enable</ImplicitUsings>
+                <Nullable>enable</Nullable>
+                <MinimalJsonDiscoverReferencedProjects>true</MinimalJsonDiscoverReferencedProjects>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="MinimalSerializers.Json" Version="{_feed.PackageVersion}" />
+                <ProjectReference Include="..\Shared\Shared.csproj" />
+              </ItemGroup>
+            </Project>
+            """
+        );
+        File.WriteAllText(
+            Path.Combine(host, "Models.cs"),
+            """
+            using System.Runtime.Serialization;
+            using System.Text.Json.Serialization;
+            using MinimalSerializers.Json;
+
+            namespace Host;
+
+            [DataContract]
+            public sealed class HostDto
+            {
+                [DataMember]
+                public required string Id { get; init; }
+            }
+
+            [MinimalJsonSerializerContext]
+            public partial class HostJsonContext : JsonSerializerContext;
+            """
+        );
+        File.WriteAllText(
+            Path.Combine(host, "Program.cs"),
+            """
+            using System.Text.Json;
+            using Host;
+            using Shared;
+
+            var options = new JsonSerializerOptions { TypeInfoResolver = HostJsonContext.Default };
+            if (options.GetTypeInfo(typeof(HostDto)) is null) throw new Exception("HostDto missing");
+            if (options.GetTypeInfo(typeof(SharedFilterDto)) is null)
+                throw new Exception("SharedFilterDto missing from opted-in referenced discovery");
+            Console.WriteLine("ok");
+            """
+        );
+
+        var offHost = Path.Combine(root, "HostOff");
+        Directory.CreateDirectory(offHost);
+        File.WriteAllText(
+            Path.Combine(offHost, "HostOff.csproj"),
+            $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <OutputType>Exe</OutputType>
+                <TargetFramework>net11.0</TargetFramework>
+                <ImplicitUsings>enable</ImplicitUsings>
+                <Nullable>enable</Nullable>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="MinimalSerializers.Json" Version="{_feed.PackageVersion}" />
+                <ProjectReference Include="..\Shared\Shared.csproj" />
+              </ItemGroup>
+            </Project>
+            """
+        );
+        File.Copy(Path.Combine(host, "Models.cs"), Path.Combine(offHost, "Models.cs"));
+        File.WriteAllText(
+            Path.Combine(offHost, "Program.cs"),
+            """
+            using System.Text.Json;
+            using Host;
+
+            var options = new JsonSerializerOptions { TypeInfoResolver = HostJsonContext.Default };
+            if (options.GetTypeInfo(typeof(HostDto)) is null) throw new Exception("HostDto missing");
+            Console.WriteLine("ok");
+            """
+        );
+
+        var offBuild = _feed.Dotnet(offHost, "build --nologo");
+        offBuild.ExitCode.Should().Be(0, because: offBuild.Output);
+        var offGenerated = Directory
+            .GetFiles(offHost, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
+            .Should()
+            .ContainSingle()
+            .Subject;
+        File.ReadAllText(offGenerated).Should().NotContain("SharedFilterDto");
+
+        var onBuild = _feed.Dotnet(host, "build --nologo");
+        onBuild.ExitCode.Should().Be(0, because: onBuild.Output);
+        var onGenerated = Directory
+            .GetFiles(host, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
+            .Should()
+            .ContainSingle()
+            .Subject;
+        var onText = File.ReadAllText(onGenerated);
+        onText.Should().Contain("HostDto");
+        onText.Should().Contain("SharedFilterDto");
+
+        _feed.Dotnet(host, "run --no-build --nologo").ExitCode.Should().Be(0);
+    }
+
     private static void WriteModelsAndProgram(string consumer, string models, string program)
     {
         File.WriteAllText(Path.Combine(consumer, "Models.cs"), models);

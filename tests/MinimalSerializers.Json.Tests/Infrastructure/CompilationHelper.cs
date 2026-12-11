@@ -10,10 +10,19 @@ namespace MinimalSerializers.Json.Tests.Infrastructure;
 
 internal static class CompilationHelper
 {
-    public static CSharpCompilation Create(params string[] sources)
+    public static CSharpCompilation Create(params string[] sources) =>
+        Create("Tests", Array.Empty<MetadataReference>(), sources);
+
+    public static CSharpCompilation Create(
+        string assemblyName,
+        IEnumerable<MetadataReference> additionalReferences,
+        params string[] sources
+    )
     {
         var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
-        var trees = sources.Select((s, i) => CSharpSyntaxTree.ParseText(s, parseOptions, path: $"Source{i}.cs")).ToList();
+        var trees = sources
+            .Select((s, i) => CSharpSyntaxTree.ParseText(s, parseOptions, path: $"Source{i}.cs"))
+            .ToList();
 
         var refs = new List<MetadataReference>
         {
@@ -21,9 +30,13 @@ internal static class CompilationHelper
             MetadataReference.CreateFromFile(typeof(Enumerable).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(DataContractAttribute).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(JsonSerializerContext).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(MinimalJsonSerializerContextAttribute).Assembly.Location),
+            MetadataReference.CreateFromFile(
+                typeof(MinimalJsonSerializerContextAttribute).Assembly.Location
+            ),
             MetadataReference.CreateFromFile(typeof(Attribute).Assembly.Location),
         };
+
+        refs.AddRange(additionalReferences);
 
         // netcore shared framework refs
         var tpa = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES");
@@ -46,10 +59,29 @@ internal static class CompilationHelper
         }
 
         return CSharpCompilation.Create(
-            "Tests",
+            assemblyName,
             trees,
             refs.DistinctBy(r => r.Display).ToArray(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
         );
+    }
+
+    public static MetadataReference EmitToMetadataReference(CSharpCompilation compilation)
+    {
+        using var peStream = new MemoryStream();
+        var emit = compilation.Emit(peStream);
+        if (!emit.Success)
+        {
+            var errors = string.Join(
+                Environment.NewLine,
+                emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)
+            );
+            throw new InvalidOperationException(
+                $"Failed to emit '{compilation.AssemblyName}':{Environment.NewLine}{errors}"
+            );
+        }
+
+        peStream.Position = 0;
+        return MetadataReference.CreateFromStream(peStream, filePath: $"{compilation.AssemblyName}.dll");
     }
 }

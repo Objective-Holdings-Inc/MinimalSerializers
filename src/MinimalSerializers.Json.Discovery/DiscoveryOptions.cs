@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace MinimalSerializers.Json.Discovery;
 
 /// <summary>
@@ -30,4 +32,12 @@ public sealed class DiscoveryOptions
     /// </summary>
     public OpenGenericWarningMode OpenGenericWarningMode { get; init; } =
         OpenGenericWarningMode.Summary;
+
+    /// <summary>
+    /// Assembly simple names whose [DataContract] types are seeded as roots in addition to
+    /// the compiling assembly. Empty (default) keeps single-assembly root seeding.
+    /// Member-walk into referenced assemblies still happens regardless.
+    /// </summary>
+    public ImmutableArray<string> DiscoverReferencedAssemblyNames { get; init; } =
+        ImmutableArray<string>.Empty;
 }

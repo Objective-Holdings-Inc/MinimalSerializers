@@ -34,6 +34,12 @@ public sealed class GenerateMinimalJsonSerializerContexts : Task
     /// </summary>
     public string WarnOpenGenerics { get; set; } = "summary";
 
+    /// <summary>
+    /// Semicolon- or comma-separated assembly simple names whose [DataContract] types
+    /// are seeded as roots (opt-in multi-assembly discovery).
+    /// </summary>
+    public string DiscoverAssemblyNames { get; set; } = "";
+
     [Output]
     public ITaskItem[] GeneratedFiles { get; set; } = [];
 
@@ -125,6 +131,7 @@ public sealed class GenerateMinimalJsonSerializerContexts : Task
                 IncludeDeclaredCollectionInterfaces = IncludeDeclaredCollectionInterfaces,
                 IncludeDictionaries = IncludeDictionaries,
                 OpenGenericWarningMode = ParseOpenGenericWarningMode(WarnOpenGenerics),
+                DiscoverReferencedAssemblyNames = ParseAssemblyNames(DiscoverAssemblyNames),
             };
 
             var result = JsonSerializableRootCollector.Collect(compilation, options);
@@ -250,6 +257,24 @@ public sealed class GenerateMinimalJsonSerializerContexts : Task
             "summary" or "one" or "default" or "true" or "1" => OpenGenericWarningMode.Summary,
             _ => OpenGenericWarningMode.Summary,
         };
+    }
+
+    private static System.Collections.Immutable.ImmutableArray<string> ParseAssemblyNames(
+        string? value
+    )
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return System.Collections.Immutable.ImmutableArray<string>.Empty;
+        }
+
+        var names = value
+            .Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(static n => n.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        return System.Collections.Immutable.ImmutableArray.CreateRange(names);
     }
 
     private static void WriteIfChanged(string path, string content)

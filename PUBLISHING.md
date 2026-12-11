@@ -52,6 +52,14 @@ If an old policy still points at `JohnGalt1717/MinimalSerializers`, delete or up
 gh variable set NUGET_USER -R Objective-Holdings-Inc/MinimalSerializers --body "YOUR_NUGET_PROFILE_USERNAME"
 ```
 
+Optional fallback (only while Trusted Publishing is being re-pointed after a GitHub org move):
+
+```bash
+gh secret set NUGET_API_KEY -R Objective-Holdings-Inc/MinimalSerializers
+```
+
+The workflow prefers OIDC; it uses `NUGET_API_KEY` only if OIDC login fails. Remove the secret once Trusted Publishing is green.
+
 ### 4) Kick a release
 
 ```bash

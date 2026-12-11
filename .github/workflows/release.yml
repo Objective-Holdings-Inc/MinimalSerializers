@@ -1,7 +1,10 @@
 name: release
 
 # Manual publish only (#11). No push/tag auto-publish.
-# NuGet Trusted Publishing (OIDC) — policy Workflow File must be exactly: release.yml
+# NuGet push uses Trusted Publishing (OIDC) when available; falls back to
+# repository secret NUGET_API_KEY only if OIDC login fails (e.g. policy not yet
+# updated after the GitHub org move). Prefer fixing Trusted Publishing so the
+# secret is unused.
 on:
   workflow_dispatch:
     inputs:
@@ -96,17 +99,19 @@ jobs:
           files: artifacts/packages/*
           body_path: RELEASE_NOTES.md
 
-      # Exchange GitHub OIDC token for a short-lived nuget.org API key.
-      # user = nuget.org profile username (NOT email). Repo variable NUGET_USER.
+      # Preferred: Trusted Publishing OIDC → short-lived key.
       - name: NuGet login (OIDC)
         id: nuget-login
+        continue-on-error: true
         uses: NuGet/login@v1
         with:
           user: ${{ vars.NUGET_USER }}
 
       - name: NuGet push
         env:
-          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          OIDC_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          SECRET_KEY: ${{ secrets.NUGET_API_KEY }}
+          OIDC_OK: ${{ steps.nuget-login.outcome }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -115,8 +120,19 @@ jobs:
             echo "::error::no .nupkg artifacts to push"
             exit 1
           fi
-          # Push nupkg; snupkg is picked up alongside when present.
+
+          if [[ "$OIDC_OK" == "success" && -n "${OIDC_KEY:-}" ]]; then
+            echo "Using Trusted Publishing (OIDC) temporary API key"
+            KEY="$OIDC_KEY"
+          elif [[ -n "${SECRET_KEY:-}" ]]; then
+            echo "::warning::OIDC Trusted Publishing login failed or empty; using NUGET_API_KEY secret fallback"
+            KEY="$SECRET_KEY"
+          else
+            echo "::error::No NuGet credentials. Fix Trusted Publishing for Objective-Holdings-Inc/MinimalSerializers (release.yml, owner Objective_Holdings) or set NUGET_API_KEY."
+            exit 1
+          fi
+
           dotnet nuget push artifacts/packages/*.nupkg \
-            --api-key "$NUGET_API_KEY" \
+            --api-key "$KEY" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate

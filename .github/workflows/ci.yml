@@ -26,19 +26,30 @@ jobs:
           name: packages
           path: artifacts/packages
 
-  # global.json pins SDK 11. This job installs only 10.x so the net10.0 task host
-  # actually loads in the .NET 10 MSBuild that consumers on the baseline SDK use.
+  # Repo global.json pins SDK 11. This job must use SDK 10 so the net10.0 task host
+  # loads under .NET 10 MSBuild (matching baseline consumers). Do not merely delete
+  # global.json — runners with SDK 11 installed will pick it and dual System.Text.Json
+  # identities then trip MSJ0003 in discovery.
   net10-task-host:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Use .NET 10 SDK only
-        run: rm -f global.json
+      - name: Pin SDK 10 for this job
+        run: |
+          cat > global.json <<'EOF'
+          {
+            "sdk": {
+              "version": "10.0.100",
+              "rollForward": "latestFeature"
+            }
+          }
+          EOF
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
       - name: Pack net10.0 package
         run: |
+          dotnet --info
           dotnet pack src/MinimalSerializers.Json/MinimalSerializers.Json.csproj \
             -c Release \
             -m:1 \
@@ -49,6 +60,8 @@ jobs:
           root="${RUNNER_TEMP}/net10-consumer"
           mkdir -p "$root"
           feed="${GITHUB_WORKSPACE}/artifacts/packages"
+          # Keep the consumer on the same SDK 10 pin as the pack step.
+          cp global.json "$root/global.json"
           cat > "$root/NuGet.Config" <<EOF
           <?xml version="1.0" encoding="utf-8"?>
           <configuration>

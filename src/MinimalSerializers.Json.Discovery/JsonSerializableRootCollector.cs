@@ -80,7 +80,7 @@ public static class JsonSerializableRootCollector
         {
             var ctxDiagnostics = ImmutableArray.CreateBuilder<DiscoveryDiagnostic>();
             var isPartial = IsPartialType(context);
-            var derives = DerivesFrom(context, jsonContextBase);
+            var derives = DerivesFromJsonSerializerContext(context, jsonContextBase);
             var accessibility = context.DeclaredAccessibility switch
             {
                 Accessibility.Public => "public",
@@ -1694,6 +1694,36 @@ public static class JsonSerializableRootCollector
         for (var current = type.BaseType; current is not null; current = current.BaseType)
         {
             if (SymbolEqualityComparer.Default.Equals(current, baseType))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// True when <paramref name="type"/> derives from JsonSerializerContext.
+    /// Falls back to metadata name when the task-host TPA and the consumer ReferencePath
+    /// load two System.Text.Json identities (SymbolEqualityComparer then misses).
+    /// </summary>
+    private static bool DerivesFromJsonSerializerContext(
+        INamedTypeSymbol type,
+        INamedTypeSymbol? jsonContextBase
+    )
+    {
+        if (DerivesFrom(type, jsonContextBase))
+        {
+            return true;
+        }
+
+        for (var current = type.BaseType; current is not null; current = current.BaseType)
+        {
+            if (
+                current.Name == "JsonSerializerContext"
+                && current.ContainingNamespace?.ToDisplayString()
+                    == "System.Text.Json.Serialization"
+            )
             {
                 return true;
             }

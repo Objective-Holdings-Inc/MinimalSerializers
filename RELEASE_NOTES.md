@@ -1,5 +1,11 @@
 # Release Notes
 
+## 1.0.8
+
+- Opt-in multi-assembly DataContract root discovery: `MinimalJsonDiscoverReferencedProjects` and `MinimalJsonDiscoverAssemblies` seed foreign-assembly `[DataContract]` types into this project's context. Default remains single-assembly root seeding; nested member types from references are still walked without the switch.
+- Package metadata: `Objective_Holdings`; repository URLs point at `Objective-Holdings-Inc/MinimalSerializers`.
+- Manual `workflow_dispatch` release pipeline (GitHub Release, then NuGet Trusted Publishing push).
+
 ## 1.0.7
 
 - Incremental builds skip discovery when sources and references are unchanged. Target Outputs no longer use a `**` glob (MSBuild treats that as a missing file, so generation ran every build). Generated files are always recorded in `FileWrites` so IncrementalClean cannot delete them when generation is skipped, which previously forced dependents to rebuild. A write-if-different fingerprint of compile identities and emit options reruns generation when a DTO file is removed or `MinimalJsonEmit*` changes.

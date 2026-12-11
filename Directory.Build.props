@@ -1,11 +1,11 @@
 <Project>
   <PropertyGroup>
-    <Authors>James Hancock</Authors>
-    <Company>James Hancock</Company>
-    <Copyright>Copyright (c) $([System.DateTime]::Now.Year) James Hancock</Copyright>
+    <Authors>Objective_Holdings</Authors>
+    <Company>Objective_Holdings</Company>
+    <Copyright>Copyright (c) $([System.DateTime]::Now.Year) Objective_Holdings</Copyright>
     <Product>MinimalSerializers</Product>
-    <PackageProjectUrl>https://github.com/JohnGalt1717/MinimalSerializers</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/JohnGalt1717/MinimalSerializers</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Objective-Holdings-Inc/MinimalSerializers</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Objective-Holdings-Inc/MinimalSerializers</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>json;system.text.json;source-generator;datacontract;aot;serialization</PackageTags>
@@ -13,7 +13,7 @@
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <VersionPrefix>1.0.7</VersionPrefix>
+    <VersionPrefix>1.0.8</VersionPrefix>
     <LangVersion>preview</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

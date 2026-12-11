@@ -1,18 +1,51 @@
 name: release
-on:
-  push:
-    tags: ['v*']
 
-# NuGet Trusted Publishing (OIDC) — no long-lived NUGET_API_KEY secret required.
-# On nuget.org, the trusted policy Workflow File must be exactly: release.yml
+# Manual publish only (#11). No push/tag auto-publish.
+# NuGet Trusted Publishing (OIDC) — policy Workflow File must be exactly: release.yml
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Package SemVer to ship (no v prefix), e.g. 1.0.8"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark the GitHub Release as prerelease"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write # NuGet/login OIDC → temporary API key
+
 jobs:
   release:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      id-token: write # required for NuGet/login OIDC → temporary API key
     steps:
+      - name: Validate version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version must be SemVer without a leading v (got '$VERSION')"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_ENV"
+          echo "tag=v$VERSION" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Refuse if tag already exists remotely
+        run: |
+          set -euo pipefail
+          if git ls-remote --tags origin "refs/tags/${tag}" | grep -q .; then
+            echo "::error::tag ${tag} already exists on origin — bump the version or delete the tag first"
+            exit 1
+          fi
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -20,29 +53,51 @@ jobs:
             10.0.x
             11.0.x
 
-      - name: version
-        id: ver
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
       - run: dotnet tool restore
       - run: dotnet restore MinimalSerializers.slnx
+
       # Sequential: multi-target pack + Tasks rebuild otherwise lock Discovery.deps.json (MSB4018).
-      - run: dotnet build MinimalSerializers.slnx -c Release --no-restore -m:1 -p:Version=${{ steps.ver.outputs.version }}
-      - run: dotnet test tests/MinimalSerializers.Json.Tests/MinimalSerializers.Json.Tests.csproj -c Release --no-build
-      - run: dotnet test tests/MinimalSerializers.Json.Package.Tests/MinimalSerializers.Json.Package.Tests.csproj -c Release --no-build
+      - name: Build (quality gate)
+        run: dotnet build MinimalSerializers.slnx -c Release --no-restore -m:1 -p:Version=${{ env.version }} -p:PackageVersion=${{ env.version }}
+
+      - name: Unit tests (quality gate)
+        run: dotnet test tests/MinimalSerializers.Json.Tests/MinimalSerializers.Json.Tests.csproj -c Release --no-build
+
+      - name: Package acceptance (quality gate)
+        run: dotnet test tests/MinimalSerializers.Json.Package.Tests/MinimalSerializers.Json.Package.Tests.csproj -c Release --no-build
 
       # Pack after solution build so Tasks/bin/Release/net10.0 assets already exist.
-      - name: pack
+      - name: Pack
         run: |
           dotnet pack src/MinimalSerializers.Json/MinimalSerializers.Json.csproj \
             -c Release \
             -o artifacts/packages \
             --no-build \
-            -p:Version="${{ steps.ver.outputs.version }}" \
-            -p:PackageVersion="${{ steps.ver.outputs.version }}"
+            -p:Version="${{ env.version }}" \
+            -p:PackageVersion="${{ env.version }}"
+          ls -la artifacts/packages
+
+      - name: Create tag
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${tag}" -m "Release ${tag}"
+          git push origin "${tag}"
+
+      # GitHub Release before NuGet push (#11 acceptance: release exists first).
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.tag }}
+          name: ${{ env.tag }}
+          generate_release_notes: true
+          prerelease: ${{ inputs.prerelease }}
+          files: artifacts/packages/*
+          body_path: RELEASE_NOTES.md
 
       # Exchange GitHub OIDC token for a short-lived nuget.org API key.
-      # user = nuget.org profile username (NOT email). Set repo variable NUGET_USER.
+      # user = nuget.org profile username (NOT email). Repo variable NUGET_USER.
       - name: NuGet login (OIDC)
         id: nuget-login
         uses: NuGet/login@v1
@@ -53,13 +108,15 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
+          set -euo pipefail
+          shopt -s nullglob
+          pkgs=(artifacts/packages/*.nupkg)
+          if (( ${#pkgs[@]} == 0 )); then
+            echo "::error::no .nupkg artifacts to push"
+            exit 1
+          fi
+          # Push nupkg; snupkg is picked up alongside when present.
           dotnet nuget push artifacts/packages/*.nupkg \
             --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
-
-      - uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          files: artifacts/packages/*
-          body_path: RELEASE_NOTES.md

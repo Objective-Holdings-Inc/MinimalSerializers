@@ -1,58 +1,79 @@
 # Publishing MinimalSerializers.Json
 
 Package id: **`MinimalSerializers.Json`**  
-Primary path: **Trusted Publishing** via GitHub Actions OIDC (no long-lived NuGet API key).  
+Owner: **`Objective_Holdings`** (nuget.org organization; co-owned with the publishing profile used for Trusted Publishing)  
+Primary path: **Trusted Publishing** via GitHub Actions OIDC (no long-lived NuGet API key in CI).  
 Workflow file: **`.github/workflows/release.yml`**  
 Workflow file name for nuget.org policy: **`release.yml`** (file name only).
 
-Version comes from the git tag (`v1.0.0` → `1.0.0`).
+Publish is **manual only** (`workflow_dispatch`). There is no tag/push auto-publish.
 
-## Recommended: Trusted Publishing (release workflow)
+## Pre-flight (quality gates)
+
+Before kicking the workflow, `main` should already be green locally / on CI:
+
+```bash
+dotnet test tests/MinimalSerializers.Json.Tests -c Release
+dotnet test tests/MinimalSerializers.Json.Package.Tests -c Release
+```
+
+The release workflow re-runs the same gates and **refuses** if they fail. It also refuses if `v{version}` already exists on `origin`.
+
+## Recommended: Trusted Publishing (manual release workflow)
 
 ### 1) Configure nuget.org trusted policy
 
-1. Sign in at [nuget.org](https://www.nuget.org/).
-2. Open your username menu → **Trusted Publishing**  
-   (direct: <https://www.nuget.org/account/trusted-publishing> if available).
-3. **Add a new trusted publishing policy** with:
+1. Sign in at [nuget.org](https://www.nuget.org/) as a member of the Objective Holdings nuget.org organization.
+2. Username menu → **Trusted Publishing**  
+   (direct: <https://www.nuget.org/account/trusted-publishing>).
+3. **Add or update** a trusted publishing policy:
 
 | Field | Value |
 | --- | --- |
-| **Repository Owner** | `JohnGalt1717` |
+| **Package owner** | `Objective_Holdings` |
+| **Repository Owner** | `Objective-Holdings-Inc` |
 | **Repository** | `MinimalSerializers` |
 | **Workflow File** | `release.yml` |
 | **Environment** | *(leave empty — this workflow does not use a GitHub Environment)* |
 
-Owner can be your user or an organization that owns the package.
-
 > Enter **`release.yml` only** — do **not** include `.github/workflows/`.
 
-### 2) Set your nuget.org username on the GitHub repo
+If an old policy still points at `JohnGalt1717/MinimalSerializers`, delete or update it so OIDC matches the current GitHub owner.
 
-`NuGet/login` needs your **nuget.org profile username** (not email):
+### 2) Package ownership on nuget.org
+
+`MinimalSerializers.Json` must list **`Objective_Holdings`** as an owner (manage owners on the package page). Keep a human publisher profile as co-owner for Trusted Publishing login (`NUGET_USER`) if the org cannot hold the OIDC policy alone.
+
+### 3) Set nuget.org username on the GitHub repo
+
+`NuGet/login` needs the **nuget.org profile username** that owns the Trusted Publishing policy (not email):
 
 ```bash
-# replace with your nuget.org profile name
-gh variable set NUGET_USER -R JohnGalt1717/MinimalSerializers --body "YOUR_NUGET_ORG_USERNAME"
+gh variable set NUGET_USER -R Objective-Holdings-Inc/MinimalSerializers --body "YOUR_NUGET_PROFILE_USERNAME"
 ```
 
-### 3) Tag a release
+### 4) Kick a release
 
 ```bash
-git checkout main
-git pull
-git tag v1.0.1
-git push origin v1.0.1
-gh run watch --repo JohnGalt1717/MinimalSerializers
+git checkout main && git pull
+
+# example: ship 1.0.8
+gh workflow run release.yml \
+  -R Objective-Holdings-Inc/MinimalSerializers \
+  -f version=1.0.8 \
+  -f prerelease=false
+
+gh run watch -R Objective-Holdings-Inc/MinimalSerializers
 ```
 
 The `release` workflow will:
 
-1. build + test
-2. pack `MinimalSerializers.Json`
-3. exchange a GitHub OIDC token for a **temporary** nuget.org API key (`NuGet/login@v1`)
-4. `dotnet nuget push`
-5. create a GitHub Release with the nupkg/snupkg attached
+1. validate SemVer and refuse an existing `v*` tag
+2. build + run unit and Package.Tests quality gates
+3. pack `MinimalSerializers.Json`
+4. create annotated tag `v{version}` and a **GitHub Release** (with nupkg/snupkg attached)
+5. exchange a GitHub OIDC token for a **temporary** nuget.org API key (`NuGet/login@v1`)
+6. `dotnet nuget push` (after the Release exists)
 
 ## Optional: local publish with API key (`.env`)
 
@@ -72,6 +93,6 @@ curl -s https://api.nuget.org/v3-flatcontainer/minimalserializers.json/index.jso
 ## Notes
 
 - Trusted Publishing temporary keys last about **1 hour**; login runs immediately before push.
-- `--skip-duplicate` makes re-runs safe if that version already exists.
+- `--skip-duplicate` makes re-runs of the push step safe if that version already exists on nuget.org.
+- A failed NuGet push after a successful GitHub Release leaves the Release + tag in place; fix Trusted Publishing / ownership and re-run push carefully (or bump version). Do not delete a published nuget.org version.
 - Symbols ship as `.snupkg` next to the `.nupkg`.
-- Private repos may show a temporarily active policy until the first successful publish.

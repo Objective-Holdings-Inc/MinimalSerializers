@@ -1,5 +1,12 @@
 # Release Notes
 
+## Unreleased
+
+- License: from the first version after 1.0.9 the package is licensed under the Objective Holdings Source-Available
+  License 1.0 (`LICENSE.md`, packed with the package). Versions 1.0.0 to 1.0.9 stay under the MIT License.
+- `THIRD-PARTY-NOTICES.md` is packed: it carries the notice of the two Roslyn assemblies under `tasks/`.
+- Package metadata: copyright and authors `Objective Holdings Inc`, license acceptance required, `source-available` tag.
+
 ## 1.0.9
 
 - Same as 1.0.8 (1.0.8 was reserved on nuget.org during ownership transfer but did not finish indexing; republished as 1.0.9).

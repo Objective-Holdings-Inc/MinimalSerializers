@@ -1,14 +1,20 @@
+<!--
+  Copyright (c) 2026 Objective Holdings Inc.
+  SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+  Source-available, not open source. Use is subject to LICENSE.md in the repository root.
+-->
 <Project>
   <PropertyGroup>
-    <Authors>Objective_Holdings</Authors>
-    <Company>Objective_Holdings</Company>
-    <Copyright>Copyright (c) $([System.DateTime]::Now.Year) Objective_Holdings</Copyright>
+    <Authors>Objective Holdings Inc</Authors>
+    <Company>Objective Holdings Inc</Company>
+    <Copyright>Copyright (c) 2026 Objective Holdings Inc.</Copyright>
     <Product>MinimalSerializers</Product>
     <PackageProjectUrl>https://github.com/Objective-Holdings-Inc/MinimalSerializers</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Objective-Holdings-Inc/MinimalSerializers</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageTags>json;system.text.json;source-generator;datacontract;aot;serialization</PackageTags>
+    <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
+    <PackageTags>json;system.text.json;source-generator;datacontract;aot;serialization;source-available</PackageTags>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
@@ -23,4 +29,7 @@
     <!-- Keep C# Dev Kit project-data next to the csproj so it stays on the same volume as the repo. -->
     <EnableProjectDataInProjectFolder>true</EnableProjectDataInProjectFolder>
   </PropertyGroup>
+  <ItemGroup Condition="'$(IsPackable)' != 'false'">
+    <None Include="$(MSBuildThisFileDirectory)LICENSE.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
 </Project>

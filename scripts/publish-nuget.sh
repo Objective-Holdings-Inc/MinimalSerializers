@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Objective Holdings Inc.
+# SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+# Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 # Publish MinimalSerializers.Json to nuget.org using credentials from .env
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+
+# Nothing is pushed while the license still has a placeholder or the draft marker (a PUSH=false dry run is refused too).
+bash "$ROOT/scripts/check-license-ready.sh"
 
 ENV_FILE="${ENV_FILE:-$ROOT/.env}"
 if [[ ! -f "$ENV_FILE" ]]; then

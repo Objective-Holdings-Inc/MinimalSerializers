@@ -19,6 +19,10 @@ dotnet test tests/MinimalSerializers.Json.Package.Tests -c Release
 
 The release workflow re-runs the same gates and **refuses** if they fail. It also refuses if `v{version}` already exists on `origin`.
 
+It also refuses (before it tags anything) while `LICENSE.md`, `CLA.md`, `CONTRIBUTING.md`, `README.md`, `RELEASE_NOTES.md`,
+`THIRD-PARTY-NOTICES.md` or `Directory.Build.props` still contains a placeholder marker or "DRAFT, not yet in force": `scripts/check-license-ready.sh` does that check, `scripts/publish-nuget.sh`
+calls it too, and `scripts/check-license-ready-selftest.sh` tests it.
+
 ## Recommended: Trusted Publishing (manual release workflow)
 
 ### 1) Configure nuget.org trusted policy
@@ -38,7 +42,7 @@ The release workflow re-runs the same gates and **refuses** if they fail. It als
 
 > Enter **`release.yml` only** — do **not** include `.github/workflows/`.
 
-If an old policy still points at `JohnGalt1717/MinimalSerializers`, delete or update it so OIDC matches the current GitHub owner.
+If an old policy still points at the previous personal repository owner, delete or update it so OIDC matches the current GitHub owner.
 
 ### 2) Package ownership on nuget.org
 
@@ -76,7 +80,8 @@ gh run watch -R Objective-Holdings-Inc/MinimalSerializers
 
 The `release` workflow will:
 
-1. validate SemVer and refuse an existing `v*` tag
+1. refuse while the license still has a placeholder or the draft marker (`scripts/check-license-ready.sh`), validate SemVer
+   and refuse an existing `v*` tag
 2. build + run unit and Package.Tests quality gates
 3. pack `MinimalSerializers.Json`
 4. create annotated tag `v{version}` and a **GitHub Release** (with nupkg/snupkg attached)

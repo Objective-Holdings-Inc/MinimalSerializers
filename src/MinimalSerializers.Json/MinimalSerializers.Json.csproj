@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Objective Holdings Inc.
+  SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+  Source-available, not open source. Use is subject to LICENSE.md in the repository root.
+-->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
@@ -21,6 +26,7 @@
     <None Include="build\MinimalSerializers.Json.targets" Pack="true" PackagePath="build/MinimalSerializers.Json.targets" />
     <None Include="..\..\README.md" Pack="true" PackagePath="README.md" PackageCopyToOutput="false" />
     <None Include="..\..\RELEASE_NOTES.md" Pack="true" PackagePath="RELEASE_NOTES.md" />
+    <None Include="THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <Target Name="MinimalJson_SetPackageReleaseNotes" BeforeTargets="GenerateNuspec;_GetPackageFiles" Condition="Exists('$(MSBuildThisFileDirectory)..\..\RELEASE_NOTES.md')">

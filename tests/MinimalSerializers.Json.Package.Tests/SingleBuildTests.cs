@@ -3,7 +3,6 @@
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 using System.Diagnostics;
 using System.Text;
-using FluentAssertions;
 using Xunit;
 
 namespace MinimalSerializers.Json.Package.Tests;
@@ -64,20 +63,24 @@ public sealed class SingleBuildTests
         );
 
         var build1 = _feed.Dotnet(consumer, "build --nologo");
-        build1.ExitCode.Should().Be(0, because: build1.Output);
-        build1.Output.Should().NotContain("SYSLIB1031");
+        Assert.True(build1.ExitCode == 0, build1.Output);
+        Assert.DoesNotContain("SYSLIB1031", build1.Output);
 
         var generated = Directory.GetFiles(
             consumer,
             "*.MinimalJson.g.cs",
             SearchOption.AllDirectories
         );
-        generated.Should().NotBeEmpty("generated MinimalJson file should exist after one build");
+        Assert.True(
+            generated.Length > 0,
+            "generated MinimalJson file should exist after one build"
+        );
         var generatedText = File.ReadAllText(generated[0]);
-        generatedText.Should().Contain("FooDto");
-        generatedText.Should().Contain("TypeInfoPropertyName = \"ListOf_");
+        Assert.Contains("FooDto", generatedText);
+        Assert.Contains("TypeInfoPropertyName = \"ListOf_", generatedText);
 
-        _feed.Dotnet(consumer, "run --no-build --nologo").ExitCode.Should().Be(0);
+        var run1 = _feed.Dotnet(consumer, "run --no-build --nologo");
+        Assert.True(run1.ExitCode == 0, run1.Output);
 
         File.AppendAllText(
             Path.Combine(consumer, "Models.cs"),
@@ -91,13 +94,14 @@ public sealed class SingleBuildTests
             }
             """
         );
-        _feed.Dotnet(consumer, "build --nologo").ExitCode.Should().Be(0);
+        var build2 = _feed.Dotnet(consumer, "build --nologo");
+        Assert.True(build2.ExitCode == 0, build2.Output);
         var generated2 = Directory.GetFiles(
             consumer,
             "*.MinimalJson.g.cs",
             SearchOption.AllDirectories
         );
-        File.ReadAllText(generated2.Single()).Should().Contain("BarDto");
+        Assert.Contains("BarDto", File.ReadAllText(generated2.Single()));
     }
 
     [Fact]
@@ -160,19 +164,20 @@ public sealed class SingleBuildTests
         );
 
         var build = _feed.Dotnet(consumer, "build --nologo");
-        build.ExitCode.Should().Be(0, because: build.Output);
-        build.Output.Should().NotContain("SYSLIB1031");
-        build.Output.Should().NotContain("error CS");
+        Assert.True(build.ExitCode == 0, build.Output);
+        Assert.DoesNotContain("SYSLIB1031", build.Output);
+        Assert.DoesNotContain("error CS", build.Output);
 
         var generated = Directory
             .GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
             .Single();
         var text = File.ReadAllText(generated);
-        text.Should().Contain("ListMoneyDetailsDto");
-        text.Should().Contain("TypeInfoPropertyName = \"ListOf_");
-        text.Should().Contain("[JsonSerializable(typeof(global::Consumer.ListMoneyDetailsDto))]");
+        Assert.Contains("ListMoneyDetailsDto", text);
+        Assert.Contains("TypeInfoPropertyName = \"ListOf_", text);
+        Assert.Contains("[JsonSerializable(typeof(global::Consumer.ListMoneyDetailsDto))]", text);
 
-        _feed.Dotnet(consumer, "run --no-build --nologo").ExitCode.Should().Be(0);
+        var run = _feed.Dotnet(consumer, "run --no-build --nologo");
+        Assert.True(run.ExitCode == 0, run.Output);
     }
 
     [Fact]
@@ -228,14 +233,15 @@ public sealed class SingleBuildTests
         );
 
         var build = _feed.Dotnet(consumer, "build --nologo");
-        build.ExitCode.Should().Be(0, because: build.Output);
+        Assert.True(build.ExitCode == 0, build.Output);
         var generated = Directory
             .GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
             .Single();
         var text = File.ReadAllText(generated);
-        text.Should().Contain("List<");
-        text.Should().Contain("IReadOnlyList");
-        _feed.Dotnet(consumer, "run --no-build --nologo").ExitCode.Should().Be(0);
+        Assert.Contains("List<", text);
+        Assert.Contains("IReadOnlyList", text);
+        var run = _feed.Dotnet(consumer, "run --no-build --nologo");
+        Assert.True(run.ExitCode == 0, run.Output);
     }
 
     [Fact]
@@ -297,18 +303,18 @@ public sealed class SingleBuildTests
 
         var build = _feed.Dotnet(consumer, "build --nologo");
         // Discovery must surface MSJ0009 rather than only a cryptic STJ CS0102.
-        build.Output.Should().Contain("MSJ0009", because: build.Output);
+        Assert.Contains("MSJ0009", build.Output);
 
         var generated = Directory.GetFiles(
             consumer,
             "*.MinimalJson.g.cs",
             SearchOption.AllDirectories
         );
-        generated.Should().NotBeEmpty(because: build.Output);
+        Assert.True(generated.Length > 0, build.Output);
         var text = File.ReadAllText(generated[0]);
-        text.Should().Contain("QueryGroupResultDto");
-        text.Should().Contain("QuerySubGroupResultDto");
-        text.Should().Contain("HolderDto");
+        Assert.Contains("QueryGroupResultDto", text);
+        Assert.Contains("QuerySubGroupResultDto", text);
+        Assert.Contains("HolderDto", text);
     }
 
     [Fact]
@@ -345,44 +351,48 @@ public sealed class SingleBuildTests
         );
 
         var build1 = _feed.Dotnet(consumer, "build --nologo");
-        build1.ExitCode.Should().Be(0, because: build1.Output);
+        Assert.True(build1.ExitCode == 0, build1.Output);
 
         var generated = Directory.GetFiles(
             consumer,
             "*.MinimalJson.g.cs",
             SearchOption.AllDirectories
         );
-        generated.Should().NotBeEmpty("generated MinimalJson file should exist after first build");
+        Assert.True(
+            generated.Length > 0,
+            "generated MinimalJson file should exist after first build"
+        );
         var stamps = Directory.GetFiles(consumer, "stamp.minimaljson", SearchOption.AllDirectories);
-        stamps.Should().NotBeEmpty("stamp.minimaljson should exist after first build");
+        Assert.True(stamps.Length > 0, "stamp.minimaljson should exist after first build");
 
         foreach (var path in generated)
         {
             File.Delete(path);
         }
 
-        Directory
-            .GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
-            .Should()
-            .BeEmpty();
-        File.Exists(stamps[0]).Should().BeTrue("stamp must remain so this is an incremental skip");
+        Assert.Empty(
+            Directory.GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
+        );
+        Assert.True(
+            File.Exists(stamps[0]),
+            "stamp must remain so this is an incremental skip"
+        );
 
         var incremental = _feed.Dotnet(consumer, "build --nologo");
-        incremental.ExitCode.Should().Be(0, because: incremental.Output);
-        incremental.Output.Should().NotContain("CS0534");
-        incremental.Output.Should().NotContain("error CS");
+        Assert.True(incremental.ExitCode == 0, incremental.Output);
+        Assert.DoesNotContain("CS0534", incremental.Output);
+        Assert.DoesNotContain("error CS", incremental.Output);
 
-        Directory
-            .GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
-            .Should()
-            .NotBeEmpty("incremental build must regenerate *.MinimalJson.g.cs when stamp is stale");
-        File.ReadAllText(
-                Directory
-                    .GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
-                    .Single()
-            )
-            .Should()
-            .Contain("FooDto");
+        var regenerated = Directory.GetFiles(
+            consumer,
+            "*.MinimalJson.g.cs",
+            SearchOption.AllDirectories
+        );
+        Assert.True(
+            regenerated.Length > 0,
+            "incremental build must regenerate *.MinimalJson.g.cs when stamp is stale"
+        );
+        Assert.Contains("FooDto", File.ReadAllText(regenerated.Single()));
     }
 
     [Fact]
@@ -419,23 +429,17 @@ public sealed class SingleBuildTests
         );
 
         var build1 = _feed.Dotnet(consumer, "build --nologo");
-        build1.ExitCode.Should().Be(0, because: build1.Output);
+        Assert.True(build1.ExitCode == 0, build1.Output);
 
-        var stamp = Directory
-            .GetFiles(consumer, "stamp.minimaljson", SearchOption.AllDirectories)
-            .Should()
-            .ContainSingle()
-            .Subject;
-        var generated = Directory
-            .GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
-            .Should()
-            .ContainSingle()
-            .Subject;
-        var dll = Directory
-            .GetFiles(Path.Combine(consumer, "bin"), "Consumer.dll", SearchOption.AllDirectories)
-            .Should()
-            .ContainSingle()
-            .Subject;
+        var stamp = Assert.Single(
+            Directory.GetFiles(consumer, "stamp.minimaljson", SearchOption.AllDirectories)
+        );
+        var generated = Assert.Single(
+            Directory.GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
+        );
+        var dll = Assert.Single(
+            Directory.GetFiles(Path.Combine(consumer, "bin"), "Consumer.dll", SearchOption.AllDirectories)
+        );
 
         var stampTime = File.GetLastWriteTimeUtc(stamp);
         var generatedTime = File.GetLastWriteTimeUtc(generated);
@@ -445,23 +449,27 @@ public sealed class SingleBuildTests
             "Skipping target \"MinimalJson_GenerateContexts\" because all output files are up-to-date";
 
         var incremental = _feed.Dotnet(consumer, "build -v:n --nologo");
-        incremental.ExitCode.Should().Be(0, because: incremental.Output);
-        incremental.Output.Should().Contain(skipGenerate, because: incremental.Output);
-        incremental
-            .Output.Should()
-            .Contain(
+        Assert.True(incremental.ExitCode == 0, incremental.Output);
+        Assert.True(incremental.Output.Contains(skipGenerate, StringComparison.Ordinal), incremental.Output);
+        Assert.True(
+            incremental.Output.Contains(
                 "Skipping target \"CoreCompile\" because all output files are up-to-date",
-                because: incremental.Output
-            );
+                StringComparison.Ordinal
+            ),
+            incremental.Output
+        );
 
-        File.GetLastWriteTimeUtc(stamp).Should().Be(stampTime);
-        File.GetLastWriteTimeUtc(generated).Should().Be(generatedTime);
-        File.GetLastWriteTimeUtc(dll).Should().Be(dllTime);
+        Assert.Equal(stampTime, File.GetLastWriteTimeUtc(stamp));
+        Assert.Equal(generatedTime, File.GetLastWriteTimeUtc(generated));
+        Assert.Equal(dllTime, File.GetLastWriteTimeUtc(dll));
 
         File.AppendAllText(Path.Combine(consumer, "Models.cs"), "\n// touch for rediscovery\n");
         var afterTouch = _feed.Dotnet(consumer, "build -v:n --nologo");
-        afterTouch.ExitCode.Should().Be(0, because: afterTouch.Output);
-        afterTouch.Output.Should().NotContain(skipGenerate, because: afterTouch.Output);
+        Assert.True(afterTouch.ExitCode == 0, afterTouch.Output);
+        Assert.False(
+            afterTouch.Output.Contains(skipGenerate, StringComparison.Ordinal),
+            afterTouch.Output
+        );
     }
 
     [Fact]
@@ -508,32 +516,25 @@ public sealed class SingleBuildTests
         );
 
         var build1 = _feed.Dotnet(consumer, "build --nologo");
-        build1.ExitCode.Should().Be(0, because: build1.Output);
-        File.ReadAllText(
-                Directory
-                    .GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
-                    .Should()
-                    .ContainSingle()
-                    .Subject
-            )
-            .Should()
-            .Contain("BarDto");
+        Assert.True(build1.ExitCode == 0, build1.Output);
+        var generated1 = Assert.Single(
+            Directory.GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
+        );
+        Assert.Contains("BarDto", File.ReadAllText(generated1));
 
         File.Delete(Path.Combine(consumer, "BarDto.cs"));
         const string skipGenerate =
             "Skipping target \"MinimalJson_GenerateContexts\" because all output files are up-to-date";
         var afterDelete = _feed.Dotnet(consumer, "build -v:n --nologo");
-        afterDelete.ExitCode.Should().Be(0, because: afterDelete.Output);
-        afterDelete.Output.Should().NotContain(skipGenerate, because: afterDelete.Output);
-        File.ReadAllText(
-                Directory
-                    .GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
-                    .Should()
-                    .ContainSingle()
-                    .Subject
-            )
-            .Should()
-            .NotContain("BarDto");
+        Assert.True(afterDelete.ExitCode == 0, afterDelete.Output);
+        Assert.False(
+            afterDelete.Output.Contains(skipGenerate, StringComparison.Ordinal),
+            afterDelete.Output
+        );
+        var generated2 = Assert.Single(
+            Directory.GetFiles(consumer, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
+        );
+        Assert.DoesNotContain("BarDto", File.ReadAllText(generated2));
     }
 
     [Fact]
@@ -565,7 +566,7 @@ public sealed class SingleBuildTests
         );
 
         var build1 = _feed.Dotnet(consumer, "build --nologo");
-        build1.ExitCode.Should().Be(0, because: build1.Output);
+        Assert.True(build1.ExitCode == 0, build1.Output);
 
         const string skipGenerate =
             "Skipping target \"MinimalJson_GenerateContexts\" because all output files are up-to-date";
@@ -573,8 +574,11 @@ public sealed class SingleBuildTests
             consumer,
             "build -v:n --nologo -p:MinimalJsonEmitArrays=false"
         );
-        afterOption.ExitCode.Should().Be(0, because: afterOption.Output);
-        afterOption.Output.Should().NotContain(skipGenerate, because: afterOption.Output);
+        Assert.True(afterOption.ExitCode == 0, afterOption.Output);
+        Assert.False(
+            afterOption.Output.Contains(skipGenerate, StringComparison.Ordinal),
+            afterOption.Output
+        );
     }
 
     [Fact]
@@ -654,28 +658,23 @@ public sealed class SingleBuildTests
         );
 
         var build1 = _feed.Dotnet(app, "build --nologo");
-        build1.ExitCode.Should().Be(0, because: build1.Output);
+        Assert.True(build1.ExitCode == 0, build1.Output);
 
-        var libStamp = Directory
-            .GetFiles(lib, "stamp.minimaljson", SearchOption.AllDirectories)
-            .Should()
-            .ContainSingle()
-            .Subject;
-        var appStamp = Directory
-            .GetFiles(app, "stamp.minimaljson", SearchOption.AllDirectories)
-            .Should()
-            .ContainSingle("App must write stamp.minimaljson even without a serializer context")
-            .Subject;
-        var libDll = Directory
-            .GetFiles(Path.Combine(lib, "bin"), "Lib.dll", SearchOption.AllDirectories)
-            .Should()
-            .ContainSingle()
-            .Subject;
-        var appDll = Directory
-            .GetFiles(Path.Combine(app, "bin"), "App.dll", SearchOption.AllDirectories)
-            .Should()
-            .ContainSingle()
-            .Subject;
+        var libStamp = Assert.Single(
+            Directory.GetFiles(lib, "stamp.minimaljson", SearchOption.AllDirectories)
+        );
+        var appStamps = Directory.GetFiles(app, "stamp.minimaljson", SearchOption.AllDirectories);
+        Assert.True(
+            appStamps.Length == 1,
+            "App must write stamp.minimaljson even without a serializer context"
+        );
+        var appStamp = appStamps[0];
+        var libDll = Assert.Single(
+            Directory.GetFiles(Path.Combine(lib, "bin"), "Lib.dll", SearchOption.AllDirectories)
+        );
+        var appDll = Assert.Single(
+            Directory.GetFiles(Path.Combine(app, "bin"), "App.dll", SearchOption.AllDirectories)
+        );
 
         var libStampTime = File.GetLastWriteTimeUtc(libStamp);
         var libDllTime = File.GetLastWriteTimeUtc(libDll);
@@ -683,24 +682,26 @@ public sealed class SingleBuildTests
         var appDllTime = File.GetLastWriteTimeUtc(appDll);
 
         var incremental = _feed.Dotnet(app, "build -v:n --nologo");
-        incremental.ExitCode.Should().Be(0, because: incremental.Output);
-        incremental
-            .Output.Should()
-            .Contain(
+        Assert.True(incremental.ExitCode == 0, incremental.Output);
+        Assert.True(
+            incremental.Output.Contains(
                 "Skipping target \"MinimalJson_GenerateContexts\" because all output files are up-to-date",
-                because: incremental.Output
-            );
-        incremental
-            .Output.Should()
-            .Contain(
+                StringComparison.Ordinal
+            ),
+            incremental.Output
+        );
+        Assert.True(
+            incremental.Output.Contains(
                 "Skipping target \"CoreCompile\" because all output files are up-to-date",
-                because: incremental.Output
-            );
+                StringComparison.Ordinal
+            ),
+            incremental.Output
+        );
 
-        File.GetLastWriteTimeUtc(libStamp).Should().Be(libStampTime);
-        File.GetLastWriteTimeUtc(libDll).Should().Be(libDllTime);
-        File.GetLastWriteTimeUtc(appStamp).Should().Be(appStampTime);
-        File.GetLastWriteTimeUtc(appDll).Should().Be(appDllTime);
+        Assert.Equal(libStampTime, File.GetLastWriteTimeUtc(libStamp));
+        Assert.Equal(libDllTime, File.GetLastWriteTimeUtc(libDll));
+        Assert.Equal(appStampTime, File.GetLastWriteTimeUtc(appStamp));
+        Assert.Equal(appDllTime, File.GetLastWriteTimeUtc(appDll));
     }
 
     [Fact]
@@ -734,6 +735,15 @@ public sealed class SingleBuildTests
                 <add key="local" value="{_feed.Feed}" />
                 <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
               </packageSources>
+              <packageSourceMapping>
+                <clear />
+                <packageSource key="local">
+                  <package pattern="MinimalSerializers.*" />
+                </packageSource>
+                <packageSource key="nuget.org">
+                  <package pattern="*" />
+                </packageSource>
+              </packageSourceMapping>
             </configuration>
             """
         );
@@ -852,26 +862,23 @@ public sealed class SingleBuildTests
         );
 
         var offBuild = _feed.Dotnet(offHost, "build --nologo");
-        offBuild.ExitCode.Should().Be(0, because: offBuild.Output);
-        var offGenerated = Directory
-            .GetFiles(offHost, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
-            .Should()
-            .ContainSingle()
-            .Subject;
-        File.ReadAllText(offGenerated).Should().NotContain("SharedFilterDto");
+        Assert.True(offBuild.ExitCode == 0, offBuild.Output);
+        var offGenerated = Assert.Single(
+            Directory.GetFiles(offHost, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
+        );
+        Assert.DoesNotContain("SharedFilterDto", File.ReadAllText(offGenerated));
 
         var onBuild = _feed.Dotnet(host, "build --nologo");
-        onBuild.ExitCode.Should().Be(0, because: onBuild.Output);
-        var onGenerated = Directory
-            .GetFiles(host, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
-            .Should()
-            .ContainSingle()
-            .Subject;
+        Assert.True(onBuild.ExitCode == 0, onBuild.Output);
+        var onGenerated = Assert.Single(
+            Directory.GetFiles(host, "*.MinimalJson.g.cs", SearchOption.AllDirectories)
+        );
         var onText = File.ReadAllText(onGenerated);
-        onText.Should().Contain("HostDto");
-        onText.Should().Contain("SharedFilterDto");
+        Assert.Contains("HostDto", onText);
+        Assert.Contains("SharedFilterDto", onText);
 
-        _feed.Dotnet(host, "run --no-build --nologo").ExitCode.Should().Be(0);
+        var runHost = _feed.Dotnet(host, "run --no-build --nologo");
+        Assert.True(runHost.ExitCode == 0, runHost.Output);
     }
 
     private static void WriteModelsAndProgram(string consumer, string models, string program)
@@ -956,6 +963,15 @@ public sealed class PackageFeedFixture : IDisposable
                 <add key="local" value="{Feed}" />
                 <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
               </packageSources>
+              <packageSourceMapping>
+                <clear />
+                <packageSource key="local">
+                  <package pattern="MinimalSerializers.*" />
+                </packageSource>
+                <packageSource key="nuget.org">
+                  <package pattern="*" />
+                </packageSource>
+              </packageSourceMapping>
             </configuration>
             """
         );
@@ -983,16 +999,9 @@ public sealed class PackageFeedFixture : IDisposable
 
     public void Dispose()
     {
-        try
+        if (Directory.Exists(Artifacts))
         {
-            if (Directory.Exists(Artifacts))
-            {
-                Directory.Delete(Artifacts, recursive: true);
-            }
-        }
-        catch
-        {
-            // best-effort temp cleanup
+            Directory.Delete(Artifacts, recursive: true);
         }
     }
 
@@ -1038,6 +1047,9 @@ public sealed class PackageFeedFixture : IDisposable
             RedirectStandardError = true,
             UseShellExecute = false,
         };
+        // Avoid sharing MSBuild nodes or compiler server with other concurrent sessions.
+        psi.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        psi.Environment["UseSharedCompilation"] = "false";
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("failed to start");
         var stdoutTask = p.StandardOutput.ReadToEndAsync();
         var stderrTask = p.StandardError.ReadToEndAsync();
@@ -1047,9 +1059,9 @@ public sealed class PackageFeedFixture : IDisposable
             {
                 p.Kill(entireProcessTree: true);
             }
-            catch
+            catch (InvalidOperationException)
             {
-                // ignore
+                // The process exited between the timeout and the kill.
             }
 
             throw new TimeoutException($"dotnet {args} exceeded 4 minutes in {cwd}");

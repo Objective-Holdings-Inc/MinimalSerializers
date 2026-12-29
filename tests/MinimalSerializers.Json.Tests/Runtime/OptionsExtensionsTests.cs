@@ -4,7 +4,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using FluentAssertions;
 using MinimalSerializers.Json;
 
 namespace MinimalSerializers.Json.Tests.Runtime;
@@ -16,7 +15,7 @@ public sealed class OptionsExtensionsTests
     {
         var options = new JsonSerializerOptions();
         var act = () => options.AddMinimalJsonContext<BrokenContext>();
-        act.Should().Throw<InvalidOperationException>();
+        Assert.Throws<InvalidOperationException>(act);
     }
 
     private sealed class BrokenContext : JsonSerializerContext

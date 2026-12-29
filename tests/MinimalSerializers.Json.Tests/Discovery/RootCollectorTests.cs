@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Objective Holdings Inc.
 // SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
-using FluentAssertions;
 using MinimalSerializers.Json.Discovery;
 using MinimalSerializers.Json.Tests.Infrastructure;
 
@@ -77,32 +76,33 @@ public sealed class RootCollectorTests
         var compilation = CompilationHelper.Create(ContextAndModels);
         var result = JsonSerializableRootCollector.Collect(compilation);
 
-        result.Contexts.Should().ContainSingle();
-        var ctx = result.Contexts[0];
-        ctx.IsPartial.Should().BeTrue();
-        ctx.DerivesFromJsonSerializerContext.Should().BeTrue();
-        ctx.TypeName.Should().Be("TestJsonContext");
+        var ctx = Assert.Single(result.Contexts);
+        Assert.True(ctx.IsPartial);
+        Assert.True(ctx.DerivesFromJsonSerializerContext);
+        Assert.Equal("TestJsonContext", ctx.TypeName);
 
         var roots = ctx.RootTypeDisplayNames;
-        roots
-            .Should()
-            .Contain(r => r.Contains("ParentDto") && !r.Contains("List") && !r.EndsWith("[]"));
-        roots.Should().NotContain(r => r.Contains("ParentDto[]"));
-        roots.Should().NotContain(r => r.Contains("List<") && r.Contains("ParentDto"));
-        roots.Should().Contain(r => r.Contains("ChildDto"));
-        roots.Should().Contain(r => r.Contains("List<") && r.Contains("ChildDto"));
-        roots.Should().Contain(r => r.Contains("Status"));
-        roots.Should().Contain(r => r.Contains("Dictionary"));
-        roots.Should().Contain(r => r.Contains("IReadOnlyCollection") && r.Contains("string"));
+        Assert.Contains(
+            roots,
+            r => r.Contains("ParentDto") && !r.Contains("List") && !r.EndsWith("[]")
+        );
+        Assert.DoesNotContain(roots, r => r.Contains("ParentDto[]"));
+        Assert.DoesNotContain(roots, r => r.Contains("List<") && r.Contains("ParentDto"));
+        Assert.Contains(roots, r => r.Contains("ChildDto"));
+        Assert.Contains(roots, r => r.Contains("List<") && r.Contains("ChildDto"));
+        Assert.Contains(roots, r => r.Contains("Status"));
+        Assert.Contains(roots, r => r.Contains("Dictionary"));
+        Assert.Contains(roots, r => r.Contains("IReadOnlyCollection") && r.Contains("string"));
 
         // Collection wrappers that appear as members get explicit TypeInfoPropertyName.
-        ctx.Roots.Should()
-            .Contain(r =>
+        Assert.Contains(
+            ctx.Roots,
+            r =>
                 r.TypeDisplayName.Contains("List<")
                 && r.TypeDisplayName.Contains("ChildDto")
                 && r.TypeInfoPropertyName != null
                 && r.TypeInfoPropertyName.StartsWith("ListOf_", StringComparison.Ordinal)
-            );
+        );
     }
 
     [Fact]
@@ -145,8 +145,8 @@ public sealed class RootCollectorTests
 
         var defaultResult = JsonSerializableRootCollector.Collect(hostCompilation);
         var defaultRoots = defaultResult.Contexts[0].RootTypeDisplayNames;
-        defaultRoots.Should().Contain(r => r.Contains("HostDto"));
-        defaultRoots.Should().NotContain(r => r.Contains("SharedFilterDto"));
+        Assert.Contains(defaultRoots, r => r.Contains("HostDto"));
+        Assert.DoesNotContain(defaultRoots, r => r.Contains("SharedFilterDto"));
 
         var optedIn = JsonSerializableRootCollector.Collect(
             hostCompilation,
@@ -156,8 +156,8 @@ public sealed class RootCollectorTests
             }
         );
         var optedRoots = optedIn.Contexts[0].RootTypeDisplayNames;
-        optedRoots.Should().Contain(r => r.Contains("HostDto"));
-        optedRoots.Should().Contain(r => r.Contains("SharedFilterDto"));
+        Assert.Contains(optedRoots, r => r.Contains("HostDto"));
+        Assert.Contains(optedRoots, r => r.Contains("SharedFilterDto"));
     }
 
     [Fact]
@@ -195,8 +195,8 @@ public sealed class RootCollectorTests
         var compilation = CompilationHelper.Create(globalUsings, source);
         var result = JsonSerializableRootCollector.Collect(compilation);
         var roots = result.Contexts[0].RootTypeDisplayNames;
-        roots.Should().Contain(r => r.Contains("List<") && r.Contains("ChildDto"));
-        roots.Should().Contain(r => r.Contains("IReadOnlyList") && r.Contains("string"));
+        Assert.Contains(roots, r => r.Contains("List<") && r.Contains("ChildDto"));
+        Assert.Contains(roots, r => r.Contains("IReadOnlyList") && r.Contains("string"));
     }
 
     [Fact]
@@ -222,21 +222,22 @@ public sealed class RootCollectorTests
             """;
 
         var compilation = CompilationHelper.Create(source);
-        compilation
-            .GetTypeByMetadataName("System.Text.Json.JsonElement")
-            .Should()
-            .NotBeNull("the test compilation must resolve JsonElement");
+        Assert.True(
+            compilation.GetTypeByMetadataName("System.Text.Json.JsonElement") is not null,
+            "the test compilation must resolve JsonElement"
+        );
         var result = JsonSerializableRootCollector.Collect(compilation);
 
-        result.Contexts.Should().ContainSingle();
-        var names = result.Contexts[0].RootTypeDisplayNames;
-        names
-            .Should()
-            .Contain(r => r.Contains("EnvelopeDto") && !r.Contains("List") && !r.EndsWith("[]"));
-        names.Should().NotContain(r => r.Contains("JsonElement"));
-        names.Should().NotContain(r => r.Contains("JsonValueKind"));
-        names.Should().NotContain(r => r.Contains("JsonDocument"));
-        names.Should().NotContain(r => r.Contains("JsonNode"));
+        var ctx = Assert.Single(result.Contexts);
+        var names = ctx.RootTypeDisplayNames;
+        Assert.Contains(
+            names,
+            r => r.Contains("EnvelopeDto") && !r.Contains("List") && !r.EndsWith("[]")
+        );
+        Assert.DoesNotContain(names, r => r.Contains("JsonElement"));
+        Assert.DoesNotContain(names, r => r.Contains("JsonValueKind"));
+        Assert.DoesNotContain(names, r => r.Contains("JsonDocument"));
+        Assert.DoesNotContain(names, r => r.Contains("JsonNode"));
     }
 
     [Fact]
@@ -288,15 +289,16 @@ public sealed class RootCollectorTests
         var compilation = CompilationHelper.Create(source);
         var result = JsonSerializableRootCollector.Collect(compilation);
 
-        result.Contexts.Should().ContainSingle();
-        var names = result.Contexts[0].RootTypeDisplayNames;
-        names
-            .Should()
-            .Contain(r => r.Contains("OkDto") && !r.Contains("List") && !r.EndsWith("[]"));
-        names.Should().NotContain(r => r.Contains("UploadDto"));
-        names.Should().NotContain(r => r.Contains("WrapperDto"));
-        names.Should().NotContain(r => r.Contains("IFormFile"));
-        names.Should().NotContain(r => r.Contains("Stream"));
+        var ctx = Assert.Single(result.Contexts);
+        var names = ctx.RootTypeDisplayNames;
+        Assert.Contains(
+            names,
+            r => r.Contains("OkDto") && !r.Contains("List") && !r.EndsWith("[]")
+        );
+        Assert.DoesNotContain(names, r => r.Contains("UploadDto"));
+        Assert.DoesNotContain(names, r => r.Contains("WrapperDto"));
+        Assert.DoesNotContain(names, r => r.Contains("IFormFile"));
+        Assert.DoesNotContain(names, r => r.Contains("Stream"));
     }
 
     [Fact]
@@ -305,13 +307,13 @@ public sealed class RootCollectorTests
         var compilation = CompilationHelper.Create(ContextAndModels);
         var result = JsonSerializableRootCollector.Collect(compilation);
         var msj0004 = result.Diagnostics.Where(d => d.Id == "MSJ0004").ToList();
-        msj0004.Should().ContainSingle();
-        msj0004[0].Message.Should().Contain("Skipped");
-        msj0004[0].Message.Should().Contain("open generic");
-        result
-            .Contexts[0]
-            .RootTypeDisplayNames.Should()
-            .NotContain(r => r.Contains("WrapperDto<T>"));
+        var single = Assert.Single(msj0004);
+        Assert.Contains("Skipped", single.Message);
+        Assert.Contains("open generic", single.Message);
+        Assert.DoesNotContain(
+            result.Contexts[0].RootTypeDisplayNames,
+            r => r.Contains("WrapperDto<T>")
+        );
     }
 
     [Fact]
@@ -344,8 +346,8 @@ public sealed class RootCollectorTests
             new DiscoveryOptions { OpenGenericWarningMode = OpenGenericWarningMode.All }
         );
         var openGeneric = result.Diagnostics.Where(d => d.Id == "MSJ0004").ToList();
-        openGeneric.Should().HaveCount(2);
-        openGeneric.Should().OnlyContain(d => d.Message.Contains("was skipped"));
+        Assert.Equal(2, openGeneric.Count);
+        Assert.All(openGeneric, d => Assert.Contains("was skipped", d.Message));
     }
 
     [Fact]
@@ -373,8 +375,8 @@ public sealed class RootCollectorTests
             """;
         var compilation = CompilationHelper.Create(source);
         var result = JsonSerializableRootCollector.Collect(compilation);
-        result.Diagnostics.Should().NotContain(d => d.Id == "MSJ0004");
-        result.Contexts[0].RootTypeDisplayNames.Should().Contain(r => r.Contains("ClosedRequest"));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Id == "MSJ0004");
+        Assert.Contains(result.Contexts[0].RootTypeDisplayNames, r => r.Contains("ClosedRequest"));
     }
 
     [Fact]
@@ -385,7 +387,7 @@ public sealed class RootCollectorTests
             compilation,
             new DiscoveryOptions { OpenGenericWarningMode = OpenGenericWarningMode.None }
         );
-        result.Diagnostics.Should().NotContain(d => d.Id == "MSJ0004");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Id == "MSJ0004");
     }
 
     [Fact]
@@ -425,38 +427,39 @@ public sealed class RootCollectorTests
         var result = JsonSerializableRootCollector.Collect(compilation);
         var ctx = result.Contexts[0];
 
-        ctx.Roots.Should()
-            .Contain(r =>
+        Assert.Contains(
+            ctx.Roots,
+            r =>
                 r.TypeDisplayName.Contains("ListMoneyDetailsDto", StringComparison.Ordinal)
                 && !r.TypeDisplayName.Contains("List<", StringComparison.Ordinal)
                 && r.TypeInfoPropertyName == null
-            );
+        );
 
         var listOfMoney = ctx.Roots.Single(r =>
             r.TypeDisplayName.Contains("List<", StringComparison.Ordinal)
             && r.TypeDisplayName.Contains("MoneyDetailsDto", StringComparison.Ordinal)
             && !r.TypeDisplayName.Contains("ListMoney", StringComparison.Ordinal)
         );
-        listOfMoney.TypeInfoPropertyName.Should().NotBeNullOrEmpty();
-        listOfMoney.TypeInfoPropertyName.Should().StartWith("ListOf_");
+        Assert.False(string.IsNullOrEmpty(listOfMoney.TypeInfoPropertyName));
+        Assert.StartsWith("ListOf_", listOfMoney.TypeInfoPropertyName);
 
         // Emitted attributes must use TypeInfoPropertyName for List<> roots.
         var emit = MinimalJsonContextSourceEmitter.Emit(ctx);
-        emit.Should().Contain("TypeInfoPropertyName = \"ListOf_");
-        emit.Should()
-            .Contain(
-                "typeof(global::System.Collections.Generic.List<global::Tests.MoneyDetailsDto>)"
-            );
+        Assert.Contains("TypeInfoPropertyName = \"ListOf_", emit);
+        Assert.Contains(
+            "typeof(global::System.Collections.Generic.List<global::Tests.MoneyDetailsDto>)",
+            emit
+        );
         // User DTO keeps bare registration (no forced rename unless colliding with another DTO).
-        emit.Should().Contain("[JsonSerializable(typeof(global::Tests.ListMoneyDetailsDto))]");
-        emit.Should().Contain("[JsonSerializable(typeof(global::Tests.ListOrderDto))]");
+        Assert.Contains("[JsonSerializable(typeof(global::Tests.ListMoneyDetailsDto))]", emit);
+        Assert.Contains("[JsonSerializable(typeof(global::Tests.ListOrderDto))]", emit);
 
         // All TypeInfoPropertyName values must be unique.
         var names = ctx
             .Roots.Where(r => r.TypeInfoPropertyName is not null)
             .Select(r => r.TypeInfoPropertyName!)
             .ToList();
-        names.Should().OnlyHaveUniqueItems();
+        Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]
@@ -506,23 +509,25 @@ public sealed class RootCollectorTests
         var result = JsonSerializableRootCollector.Collect(compilation);
 
         var msj0009 = result.Diagnostics.Where(d => d.Id == "MSJ0009").ToList();
-        msj0009.Should().NotBeEmpty();
-        msj0009.Should().Contain(d => d.Message.Contains("CS0102", StringComparison.Ordinal));
-        msj0009
-            .Should()
-            .Contain(d =>
+        Assert.NotEmpty(msj0009);
+        Assert.Contains(msj0009, d => d.Message.Contains("CS0102", StringComparison.Ordinal));
+        Assert.Contains(
+            msj0009,
+            d =>
                 d.Message.Contains("QueryGroupResultDto", StringComparison.Ordinal)
                 && d.Message.Contains("QuerySubGroupResultDto", StringComparison.Ordinal)
-            );
+        );
 
         // Closed constructions still registered.
         var roots = result.Contexts[0].RootTypeDisplayNames;
-        roots
-            .Should()
-            .Contain(r => r.Contains("QueryGroupResultDto") && r.Contains("CategoryFields"));
-        roots
-            .Should()
-            .Contain(r => r.Contains("QuerySubGroupResultDto") && r.Contains("CategoryFields"));
+        Assert.Contains(
+            roots,
+            r => r.Contains("QueryGroupResultDto") && r.Contains("CategoryFields")
+        );
+        Assert.Contains(
+            roots,
+            r => r.Contains("QuerySubGroupResultDto") && r.Contains("CategoryFields")
+        );
     }
 
     [Fact]
@@ -532,9 +537,9 @@ public sealed class RootCollectorTests
         var result = JsonSerializableRootCollector.Collect(compilation);
         var a = MinimalJsonContextSourceEmitter.Emit(result.Contexts[0]);
         var b = MinimalJsonContextSourceEmitter.Emit(result.Contexts[0]);
-        a.Should().Be(b);
-        a.Should().Contain("[JsonSerializable(typeof(");
-        a.Should().Contain("partial class TestJsonContext");
+        Assert.Equal(a, b);
+        Assert.Contains("[JsonSerializable(typeof(", a);
+        Assert.Contains("partial class TestJsonContext", a);
     }
 
     [Fact]
@@ -549,11 +554,11 @@ public sealed class RootCollectorTests
             """;
         var compilation = CompilationHelper.Create(source);
         var result = JsonSerializableRootCollector.Collect(compilation);
-        result.Contexts.Should().ContainSingle();
-        result
-            .Contexts[0]
-            .Diagnostics.Should()
-            .Contain(d => d.Id == "MSJ0003" && d.Severity == DiscoveryDiagnosticSeverity.Error);
+        var ctx = Assert.Single(result.Contexts);
+        Assert.Contains(
+            ctx.Diagnostics,
+            d => d.Id == "MSJ0003" && d.Severity == DiscoveryDiagnosticSeverity.Error
+        );
     }
 
     [Fact]
@@ -568,7 +573,7 @@ public sealed class RootCollectorTests
             """;
         var compilation = CompilationHelper.Create(source);
         var result = JsonSerializableRootCollector.Collect(compilation);
-        result.Diagnostics.Should().Contain(d => d.Id == "MSJ0002");
+        Assert.Contains(result.Diagnostics, d => d.Id == "MSJ0002");
     }
 
     [Fact]
@@ -607,8 +612,8 @@ public sealed class RootCollectorTests
         var result = JsonSerializableRootCollector.Collect(compilation);
         var roots = result.Contexts[0].RootTypeDisplayNames;
         // Other is still a DataContract itself so it is included as a root; ignored members should not force extra collection roots only via walk — Other still discovered as DataContract type.
-        roots.Should().Contain(r => r.Contains("Node"));
-        roots.Should().Contain(r => r.Contains("Other"));
+        Assert.Contains(roots, r => r.Contains("Node"));
+        Assert.Contains(roots, r => r.Contains("Other"));
     }
 
     [Fact]
@@ -636,25 +641,26 @@ public sealed class RootCollectorTests
             """;
 
         var compilation = CompilationHelper.Create(source);
-        compilation
-            .GetTypeByMetadataName("System.Collections.Immutable.ImmutableArray`1")
-            .Should()
-            .BeNull("the test compilation must leave ImmutableArray as ErrorType");
+        Assert.True(
+            compilation.GetTypeByMetadataName("System.Collections.Immutable.ImmutableArray`1")
+                is null,
+            "the test compilation must leave ImmutableArray as ErrorType"
+        );
         var result = JsonSerializableRootCollector.Collect(compilation);
         var names = result.Contexts[0].RootTypeDisplayNames;
-        names.Should().Contain(r => r.Contains("EnvelopeDto"));
-        names
-            .Should()
-            .Contain(r =>
+        Assert.Contains(names, r => r.Contains("EnvelopeDto"));
+        Assert.Contains(
+            names,
+            r =>
                 r.Contains("System.Collections.Immutable.ImmutableArray") && r.Contains("string")
-            );
-        names
-            .Should()
-            .Contain(r =>
+        );
+        Assert.Contains(
+            names,
+            r =>
                 r.Contains("System.Collections.Immutable.ImmutableDictionary")
                 && r.Contains("string")
-            );
-        names.Should().NotContain(r => r.Contains("System.Collections.Generic.Immutable"));
+        );
+        Assert.DoesNotContain(names, r => r.Contains("System.Collections.Generic.Immutable"));
     }
 
     [Fact]
@@ -683,7 +689,7 @@ public sealed class RootCollectorTests
             .Collect(compilation)
             .Contexts[0]
             .RootTypeDisplayNames;
-        names.Should().Contain(r => r.Contains("FilterDto") && !r.Contains("List"));
+        Assert.Contains(names, r => r.Contains("FilterDto") && !r.Contains("List"));
     }
 
     [Fact]
@@ -724,10 +730,10 @@ public sealed class RootCollectorTests
             .Collect(compilation)
             .Contexts[0]
             .RootTypeDisplayNames;
-        names.Should().Contain(r => r.Contains("OkDto"));
-        names.Should().NotContain(r => r.Contains("EnvelopeDto"));
-        names.Should().NotContain(r => r.Contains("Wrapper"));
-        names.Should().NotContain(r => r.Contains("Stream"));
+        Assert.Contains(names, r => r.Contains("OkDto"));
+        Assert.DoesNotContain(names, r => r.Contains("EnvelopeDto"));
+        Assert.DoesNotContain(names, r => r.Contains("Wrapper"));
+        Assert.DoesNotContain(names, r => r.Contains("Stream"));
     }
 
     [Fact]
@@ -773,10 +779,10 @@ public sealed class RootCollectorTests
             .Collect(compilation)
             .Contexts[0]
             .RootTypeDisplayNames;
-        names.Should().Contain(r => r.Contains("OkDto"));
-        names.Should().NotContain(r => r.Contains("NodeA"));
-        names.Should().NotContain(r => r.Contains("NodeB"));
-        names.Should().NotContain(r => r.Contains("Stream"));
+        Assert.Contains(names, r => r.Contains("OkDto"));
+        Assert.DoesNotContain(names, r => r.Contains("NodeA"));
+        Assert.DoesNotContain(names, r => r.Contains("NodeB"));
+        Assert.DoesNotContain(names, r => r.Contains("Stream"));
     }
 
     [Fact]
@@ -810,8 +816,8 @@ public sealed class RootCollectorTests
             .Collect(compilation)
             .Contexts[0]
             .RootTypeDisplayNames;
-        names.Should().Contain(r => r.Contains("EnvelopeDto"));
-        names.Should().NotContain(r => r.Contains("Stream"));
+        Assert.Contains(names, r => r.Contains("EnvelopeDto"));
+        Assert.DoesNotContain(names, r => r.Contains("Stream"));
     }
 
     [Fact]
@@ -844,7 +850,7 @@ public sealed class RootCollectorTests
             .Collect(compilation)
             .Contexts[0]
             .RootTypeDisplayNames;
-        names.Should().Contain(r => r.Contains("EnvelopeDto"));
-        names.Should().Contain(r => r.Contains("Tests.Stream"));
+        Assert.Contains(names, r => r.Contains("EnvelopeDto"));
+        Assert.Contains(names, r => r.Contains("Tests.Stream"));
     }
 }

@@ -174,7 +174,7 @@ public static class JsonSerializableRootCollector
         }
 
         // Fallback when the attribute assembly isn't fully resolvable in the task compilation.
-        foreach (var attribute in TryGetAttributes(symbol))
+        foreach (var attribute in symbol.GetAttributes())
         {
             var name = attribute.AttributeClass?.Name;
             if (name is "MinimalJsonSerializerContextAttribute" or "MinimalJsonSerializerContext")
@@ -200,7 +200,7 @@ public static class JsonSerializableRootCollector
 
     private static bool HasJsonSourceGenerationOptions(INamedTypeSymbol symbol)
     {
-        foreach (var attribute in TryGetAttributes(symbol))
+        foreach (var attribute in symbol.GetAttributes())
         {
             var name = attribute.AttributeClass?.Name;
             if (name is "JsonSourceGenerationOptionsAttribute" or "JsonSourceGenerationOptions")
@@ -1622,21 +1622,9 @@ public static class JsonSerializableRootCollector
         return type.WithNullableAnnotation(NullableAnnotation.None);
     }
 
-    private static ImmutableArray<AttributeData> TryGetAttributes(ISymbol symbol)
-    {
-        try
-        {
-            return symbol.GetAttributes();
-        }
-        catch (NullReferenceException)
-        {
-            // Mixed task-host / consumer BCL refs can NRE inside AttributeUsage decode.
-            return ImmutableArray<AttributeData>.Empty;
-        }
-    }
-
     private static bool HasAttribute(ISymbol symbol, INamedTypeSymbol attributeType) =>
-        TryGetAttributes(symbol)
+        symbol
+            .GetAttributes()
             .Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, attributeType));
 
     private static bool HasNamedAttribute(
@@ -1650,7 +1638,7 @@ public static class JsonSerializableRootCollector
             return true;
         }
 
-        foreach (var attribute in TryGetAttributes(symbol))
+        foreach (var attribute in symbol.GetAttributes())
         {
             var simpleName = attribute.AttributeClass?.Name;
             if (simpleName is not null && names.Contains(simpleName, StringComparer.Ordinal))

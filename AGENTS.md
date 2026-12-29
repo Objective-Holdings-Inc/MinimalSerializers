@@ -15,6 +15,7 @@ Owner: **Objective-Holdings-Inc/MinimalSerializers** (GitHub).
 - Architecture details → `.agents/agents.md`
 - Grill a plan → `.agents/skills/grill-me` / `.agents/skills/grill-with-docs`
 - PR review → `.agents/skills/ms-review-quality` + `.agents/skills/ms-review-security`
+- Closed-loop live test & fix session (no PR/review until done) → `.agents/skills/realtime-test` (`/realtime-test`)
 
 ## Hard rules
 

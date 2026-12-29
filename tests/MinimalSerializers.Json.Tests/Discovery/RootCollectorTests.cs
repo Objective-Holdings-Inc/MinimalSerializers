@@ -441,7 +441,7 @@ public sealed class RootCollectorTests
             && !r.TypeDisplayName.Contains("ListMoney", StringComparison.Ordinal)
         );
         Assert.False(string.IsNullOrEmpty(listOfMoney.TypeInfoPropertyName));
-        Assert.StartsWith("ListOf_", listOfMoney.TypeInfoPropertyName);
+        Assert.StartsWith("ListOf_", listOfMoney.TypeInfoPropertyName ?? string.Empty);
 
         // Emitted attributes must use TypeInfoPropertyName for List<> roots.
         var emit = MinimalJsonContextSourceEmitter.Emit(ctx);
